@@ -176,7 +176,9 @@
         <div class="p-4 m-4 rounded-2xl bg-sage/70 border border-white/10">
             <div class="flex items-center justify-between mb-2">
                 <span class="text-xs text-white/70 font-medium">Total Aset Saat Ini</span>
-                <i data-lucide="shield-check" class="w-4 h-4 text-gold"></i>
+                <button type="button" onclick="toggleHideAsset()" class="p-1 rounded-lg hover:bg-white/10 text-gold transition" title="Sembunyikan / Tampilkan Nominal">
+                    <i data-lucide="eye" class="w-4 h-4 asset-eye-icon"></i>
+                </button>
             </div>
             <p id="sidebar-total-asset" class="text-xl font-bold text-white tracking-tight">Rp 0</p>
             <p class="text-[11px] text-gold-light mt-1">Dimulai bersih dari Rp 0</p>
@@ -233,8 +235,13 @@
                         <div class="absolute -right-4 -top-4 w-24 h-24 bg-gold/15 rounded-full blur-xl"></div>
                         <div class="flex items-center justify-between mb-3">
                             <span class="text-xs font-medium text-white/75 uppercase tracking-wider">Total Aset</span>
-                            <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-gold">
-                                <i data-lucide="vault" class="w-5 h-5"></i>
+                            <div class="flex items-center gap-1.5 relative z-10">
+                                <button type="button" onclick="toggleHideAsset()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-gold transition" title="Sembunyikan / Tampilkan Total Aset">
+                                    <i data-lucide="eye" class="w-4 h-4 asset-eye-icon"></i>
+                                </button>
+                                <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-gold">
+                                    <i data-lucide="vault" class="w-5 h-5"></i>
+                                </div>
                             </div>
                         </div>
                         <p id="kpi-total-asset" class="text-2xl sm:text-[26px] font-extrabold tracking-tight">Rp 0</p>
@@ -809,6 +816,7 @@
         // ============================================================
         const STORAGE_KEY = 'dijew_money_tracker_2027_v2';
         const CLOUD_URL_KEY = 'dijew_cloud_sync_url_2027';
+        const HIDE_ASSET_KEY = 'dijew_hide_asset_2027';
         const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
         const FULL_MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
@@ -839,6 +847,7 @@
         let currentPage = 'dashboard';
         let selectedMonth = 0; // 0 = Jan 2027
         let currentTxType = 'expense';
+        let isAssetHidden = localStorage.getItem(HIDE_ASSET_KEY) === 'true';
         let barChartInstance = null;
         let doughnutChartInstance = null;
 
@@ -871,6 +880,23 @@
             } catch (e) {
                 showToast('Gagal menyimpan ke memori lokal', 'error');
             }
+        }
+
+        function toggleHideAsset() {
+            isAssetHidden = !isAssetHidden;
+            localStorage.setItem(HIDE_ASSET_KEY, isAssetHidden ? 'true' : 'false');
+            updateAssetIcons();
+            renderAll();
+        }
+
+        function formatTotalAsset(num) {
+            return isAssetHidden ? 'Rp ****' : formatRupiah(num);
+        }
+
+        function updateAssetIcons() {
+            document.querySelectorAll('.asset-eye-icon').forEach(el => {
+                el.setAttribute('data-lucide', isAssetHidden ? 'eye-off' : 'eye');
+            });
         }
 
         // ============================================================
@@ -932,8 +958,7 @@
             if (!url) return;
             updateCloudBadge('syncing', 'Menarik data...');
             try {
-                const fetchUrl = url + (url.includes('?') ? '&' : '?') + 'action=getData';
-                const res = await fetch(fetchUrl);
+                const res = await fetch(url);
                 const data = await res.json();
                 if (data && data.accounts && data.categories && data.transactions) {
                     appData = data;
@@ -1029,7 +1054,8 @@
         function renderAll() {
             const totalBalances = computeBalances(null);
             const totalAsset = Object.values(totalBalances).reduce((a, b) => a + b, 0);
-            document.getElementById('sidebar-total-asset').textContent = formatRupiah(totalAsset);
+            document.getElementById('sidebar-total-asset').textContent = formatTotalAsset(totalAsset);
+            updateAssetIcons();
 
             if (currentPage === 'dashboard') renderDashboard(totalBalances, totalAsset);
             if (currentPage === 'monthly') renderMonthlyPage();
@@ -1067,7 +1093,7 @@
             const initialTotal = appData.accounts.reduce((sum, a) => sum + (Number(a.initialBalance) || 0), 0);
             const diff = totalAsset - initialTotal;
 
-            document.getElementById('kpi-total-asset').textContent = formatRupiah(totalAsset);
+            document.getElementById('kpi-total-asset').textContent = formatTotalAsset(totalAsset);
             document.getElementById('kpi-asset-growth').textContent = `${diff >= 0 ? '+' : ''}${formatRupiah(diff)} vs awal 2027`;
             document.getElementById('kpi-total-income').textContent = formatRupiah(totalIncome);
             document.getElementById('kpi-total-expense').textContent = formatRupiah(totalExpense);
